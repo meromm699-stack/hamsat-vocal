@@ -1,0 +1,45 @@
+{
+  "background_color": "#f4e7d2",
+  "description": "فصل الصوت عن الموسيقى — الصوت فقط من غير موسيقى",
+  "dir": "rtl",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "180x180",
+      "src": "icon-180.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "1024x1024",
+      "src": "icon-1024.png",
+      "type": "image/png"
+    }
+  ],
+  "lang": "ar",
+  "name": "مزيل موسيقى",
+  "orientation": "portrait",
+  "scope": "./",
+  "short_name": "مزيل موسيقى",
+  "start_url": "./index.html",
+  "theme_color": "#f4e7d2"
+}
