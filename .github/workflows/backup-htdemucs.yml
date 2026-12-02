@@ -1,0 +1,32 @@
+name: backup-htdemucs
+on:
+  push:
+    paths: ['.github/workflows/backup-htdemucs.yml']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download model
+        run: |
+          mkdir -p backup-models/htdemucs
+          curl -fL --retry 3 -o backup-models/htdemucs/htdemucs_embedded.onnx "https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx"
+          ls -l backup-models/htdemucs
+      - name: Save (repo if small, release if large)
+        run: |
+          f=backup-models/htdemucs/htdemucs_embedded.onnx
+          s=$(stat -c%s "$f")
+          echo "size=$s"
+          if [ "$s" -lt 95000000 ]; then
+            echo "Source: https://huggingface.co/timcsy/demucs-web-onnx (htdemucs). Backup only." > backup-models/htdemucs/README.txt
+            git config user.name "github-actions"; git config user.email "actions@github.com"
+            git add backup-models/htdemucs
+            git commit -m "Backup htdemucs model (no app change)"
+            git push
+          else
+            gh release create htdemucs-backup "$f" --title "htdemucs backup" --notes "Backup of htdemucs_embedded.onnx from HuggingFace. Not used by the app."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
