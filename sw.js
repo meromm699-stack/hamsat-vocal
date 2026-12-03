@@ -4,11 +4,11 @@
 //  الكاش القديم، والتطبيق بيفتح حتى لو النت قطع.
 //  رقم الكاش بيزيد مع كل تحديث بننشره (نفس رقم نسخة التطبيق).
 // ============================================================
-var CACHE = 'muzil-hamsa-v33';
+var CACHE = 'muzil-hamsa-v34';
 // كاشات الموديلات الكبيرة بتفضل زي ما هي — مش بتتمسح مع التحديثات أبدًا
 var KEEP = ['htdemucs-model-v1', 'spleeter-2stems-v1'];
 var PAGE_KEY = '__mzil_page__';
-var CORE = ['manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png'];
+var CORE = ['manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'icon-maskable-512.png'];
 
 // النسخة الجديدة بتتفعّل فورًا من غير ما تستنى قفل التطبيق
 self.addEventListener('install', function (e) {
