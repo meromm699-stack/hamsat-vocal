@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="37"/>
+<meta name="app-version" content="38"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -1834,5 +1834,22 @@ async function handleFile(file){
   window.addEventListener('focus', checkVersion);
 })();
 </script>
+<!-- install-banner -->
+<div id="mzInstall" dir="rtl" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:99999;max-width:92vw;align-items:center;gap:6px;background:#6b1c2e;color:#fff6ea;border-radius:999px;padding:6px 8px 6px 16px;box-shadow:0 6px 22px rgba(0,0,0,.28);font-family:inherit;font-size:15px;line-height:1.4">
+<button id="mzInstallBtn" type="button" style="all:unset;white-space:nowrap;cursor:pointer;padding:8px 6px;font-weight:700;color:inherit;-webkit-tap-highlight-color:transparent">📲 ثبّتي التطبيق</button>
+<button id="mzInstallX" type="button" aria-label="إغلاق" style="all:unset;cursor:pointer;padding:6px 10px;font-size:18px;opacity:.75;color:inherit;-webkit-tap-highlight-color:transparent">✕</button>
+</div>
+<script>(function(){
+var bar=document.getElementById('mzInstall'),btn=document.getElementById('mzInstallBtn'),x=document.getElementById('mzInstallX'),dp=null;
+function hide(){bar.style.display='none';}
+function installed(){try{return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}catch(e){return false;}}
+function dismissed(){try{return +localStorage.getItem('mzInstallHide')>Date.now();}catch(e){return false;}}
+if(installed())return;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;if(!dismissed()&&!installed())bar.style.display='flex';});
+btn.addEventListener('click',function(){if(!dp)return;dp.prompt();var c=dp.userChoice;dp=null;hide();if(c&&c.then)c.then(function(){});});
+x.addEventListener('click',function(){hide();try{localStorage.setItem('mzInstallHide',String(Date.now()+3*864e5));}catch(e){}});
+window.addEventListener('appinstalled',hide);
+})();</script>
+<!-- /install-banner -->
 </body>
 </html>
