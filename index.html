@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="41"/>
+<meta name="app-version" content="42"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -1526,11 +1526,11 @@ function pickFile(file){
   var ext=(name.split('.').pop()||'').toLowerCase();
   if(['mp3','wav','m4a','ogg','flac','aac'].indexOf(ext)===-1 && !(file.type||'').startsWith('audio')){
     selectedFile=null; dropZone.classList.remove('has-file'); startBtn.disabled=true;
-    showError('الملف ده مش صوتي. جرّبي ملف MP3 أو WAV أو M4A.'); return;
+    showError('الملف ده مش صوتي. جرّب ملف MP3 أو WAV أو M4A.'); return;
   }
   if(file.size>80*1024*1024){
     selectedFile=null; dropZone.classList.remove('has-file'); startBtn.disabled=true;
-    showError('الملف كبير أوي (أكبر من 80 ميجا). جرّبي ملف أقصر.'); return;
+    showError('الملف كبير أوي (أكبر من 80 ميجا). جرّب ملف أقصر.'); return;
   }
   selectedFile=file;
   document.getElementById('chosenName').textContent=name;
@@ -1572,7 +1572,7 @@ async function handleFile(file){
     if(my!==runToken) return;
     if(audioBuf.duration>600){
       resetAll();
-      document.getElementById('errorBox').innerHTML='<div class="error">الملف طويل أوي (أكتر من ١٠ دقايق). الفصل على الموبايل محتاج ملفات أقصر — جرّبي تقصّي الجزء اللي عايزاه.</div>';
+      document.getElementById('errorBox').innerHTML='<div class="error">الملف طويل أوي (أكتر من ١٠ دقايق). الفصل على الموبايل محتاج ملفات أقصر — جرّب تقصّر الجزء اللي عايزاه.</div>';
       return;
     }
 
@@ -1685,7 +1685,7 @@ async function handleFile(file){
     window.__onModelProgress=null; window.__onSeparateProgress=null;
     resetAll();
     var msg='حصلت مشكلة أثناء الفصل. اتأكد من اتصال الإنترنت، وجرّب ملف أقصر أو أعد المحاولة.';
-    if(!window.WebAssembly) msg='المتصفح ده مش هينفع للفصل. جرّبي أحدث نسخة من متصفح كروم.';
+    if(!window.WebAssembly) msg='المتصفح ده مش هينفع للفصل. جرّب أحدث نسخة من متصفح كروم.';
     document.getElementById('errorBox').innerHTML='<div class="error">'+msg+'</div>';
   }
 }
