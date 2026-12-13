@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="38"/>
+<meta name="app-version" content="39"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -160,7 +160,7 @@ footer{text-align:center;color:var(--sage-dark);font-size:21px;font-weight:700;m
           <span style="font-size:40px;line-height:1.2">🎧</span>
           <span class="fname" id="chosenName" style="display:block"></span>
           <span class="fsize" id="chosenSize" style="display:block"></span>
-          <span class="change">اضغطي هنا لتغيير الملف</span>
+          <span class="change">اضغط هنا لتغيير الملف</span>
         </span>
       </label>
       <input id="fileInput" type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/*" style="display:none">
@@ -174,7 +174,7 @@ footer{text-align:center;color:var(--sage-dark);font-size:21px;font-weight:700;m
           <span class="mode-sub">سريع وخفيف — للموبايل</span>
         </button>
       </div>
-      <p class="tip">💡 لو عايزة نتيجة أحسن، استخدمي الوضع العادي (الجودة العالية) من اللاب أو الكمبيوتر.</p>
+      <p class="tip">💡 لو عايز نتيجة أحسن، استخدم الوضع العادي (الجودة العالية) من اللاب أو الكمبيوتر.</p>
       <button class="startbtn" id="startBtn" disabled>إزالة الموسيقى ✨</button>
       <div id="errorBox"></div>
     </div>
@@ -202,7 +202,7 @@ footer{text-align:center;color:var(--sage-dark);font-size:21px;font-weight:700;m
         <h2>خلص الفصل!</h2>
         <p id="resultFileName"></p>
         <p id="resultMode" style="font-size:13px"></p>
-        <p style="font-size:13px">اسمعي الصوت، وحمّليه لو عجبك.</p>
+        <p style="font-size:13px">اسمع الصوت، وحمّله لو عجبك.</p>
       </div>
 
       <div class="track voc">
@@ -234,9 +234,9 @@ footer{text-align:center;color:var(--sage-dark);font-size:21px;font-weight:700;m
       <h3>🤖 أندرويد — من متصفح كروم</h3>
       <ol>
         <li>افتحي الصفحة دي في متصفح كروم.</li>
-        <li>دوسي على النقط التلاتة ⋮ اللي فوق على الشمال.</li>
-        <li>اختاري «تثبيت التطبيق».</li>
-        <li>دوسي «تثبيت»، وهتلاقي «مزيل همسة» على شاشتك.</li>
+        <li>دوس على النقط التلاتة ⋮ اللي فوق على الشمال.</li>
+        <li>اختار «تثبيت التطبيق».</li>
+        <li>دوس «تثبيت»، وهتلاقي «مزيل همسة» على شاشتك.</li>
       </ol>
     </div>
 
@@ -244,9 +244,9 @@ footer{text-align:center;color:var(--sage-dark);font-size:21px;font-weight:700;m
       <h3>🍎 آيفون — من متصفح سفاري</h3>
       <ol>
         <li>افتحي الصفحة دي في متصفح سفاري.</li>
-        <li>دوسي على زر المشاركة ⬆️ اللي تحت في النص.</li>
-        <li>اختاري «إضافة إلى الشاشة الرئيسية».</li>
-        <li>دوسي «إضافة»، وهتلاقي «مزيل همسة» على شاشتك.</li>
+        <li>دوس على زر المشاركة ⬆️ اللي تحت في النص.</li>
+        <li>اختار «إضافة إلى الشاشة الرئيسية».</li>
+        <li>دوس «إضافة»، وهتلاقي «مزيل همسة» على شاشتك.</li>
       </ol>
     </div>
   </section>
@@ -1684,7 +1684,7 @@ async function handleFile(file){
     console.error(err);
     window.__onModelProgress=null; window.__onSeparateProgress=null;
     resetAll();
-    var msg='حصلت مشكلة أثناء الفصل. اتأكدي من اتصال الإنترنت، وجرّبي ملف أقصر أو أعيدي المحاولة.';
+    var msg='حصلت مشكلة أثناء الفصل. اتأكد من اتصال الإنترنت، وجرّب ملف أقصر أو أعد المحاولة.';
     if(!window.WebAssembly) msg='المتصفح ده مش هينفع للفصل. جرّبي أحدث نسخة من متصفح كروم.';
     document.getElementById('errorBox').innerHTML='<div class="error">'+msg+'</div>';
   }
