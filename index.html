@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="40"/>
+<meta name="app-version" content="41"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -1565,7 +1565,7 @@ async function handleFile(file){
     try{ audioBuf=await ctx.decodeAudioData(arrayBuf.slice(0)); }
     catch(e){
       resetAll();
-      document.getElementById('errorBox').innerHTML='<div class="error">المتصفح مقدرش يقرا الملف ده. لو هو M4A جرّبي تحوّليه لـ MP3 أو افتحي الصفحة في متصفح كروم.</div>';
+      document.getElementById('errorBox').innerHTML='<div class="error">المتصفح مقدرش يقرا الملف ده. لو هو M4A جرّب تحوّله لـ MP3 أو افتح الصفحة في متصفح كروم.</div>';
       return;
     }
     try{ctx.close()}catch(e){}
