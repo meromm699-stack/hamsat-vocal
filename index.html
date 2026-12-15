@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="48"/>
+<meta name="app-version" content="49"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -1730,7 +1730,18 @@ async function handleFile(file){
     setProgress(100,'خلصنا!');
     processView.classList.add('hidden'); resultView.classList.remove('hidden');
     window.scrollTo({top:0,behavior:'smooth'});
-    if(window.__back) handoffToStudio(base);
+    if(window.__back){
+      /* زرار يدوي كمان: لو المتصفح (خصوصًا على الموبايل) قطع التنقّل التلقائي، تفضل فيه طريقة ترجّع الصوت */
+      try{
+        var rb=document.getElementById('backToStudioBtn');
+        if(!rb){ rb=document.createElement('button'); rb.id='backToStudioBtn'; rb.type='button';
+          rb.textContent='↩ رجوع للاستوديو بالصوت';
+          rb.style.cssText='display:block;width:100%;margin:12px 0 0;background:#0f766e;color:#fff;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:800;cursor:pointer';
+          resultView.appendChild(rb); }
+        rb.onclick=function(){ handoffToStudio(base); };
+      }catch(e){}
+      handoffToStudio(base);
+    }
   }catch(err){
     if(my!==runToken) return;
     console.error(err);
