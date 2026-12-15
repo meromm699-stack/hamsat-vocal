@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="47"/>
+<meta name="app-version" content="48"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -145,6 +145,7 @@ footer{text-align:center;color:var(--sage-dark);font-size:21px;font-weight:700;m
     <p class="dua">اللهم اجعل هذا العمل خالصاً لوجهك الكريم 🤍</p>
     <p class="dua2">الحمد لله الذي هدانا لهذا وما كنا لنهتدي لولا أن هدانا الله</p>
     <h1 class="title">مزيل همسة 🌿</h1>
+    <p id="backStudio" style="display:none;text-align:center;margin:8px 0 0"><a href="https://meromm699-stack.github.io/hamsa-studio/" style="display:inline-block;background:#fef3c7;color:#92400e;border-radius:999px;padding:8px 16px;font-weight:800;text-decoration:none">↩ رجوع للاستوديو</a></p>
   </header>
 
   <!-- Upload -->
@@ -1546,16 +1547,15 @@ startBtn.addEventListener('click',function(){ if(selectedFile) handleFile(select
 // ريل جاي من «استديو همسة»: الرابط فيه ?src=<ملف من مكتبة همسة> — بنجيبه ونبدأ الفصل لوحده.
 // بيشتغل بس لو الرابط من مكتبة همسة؛ وأي رابط تاني بيتتجاهل. وبدون ?src الصفحة بتشتغل زي ما هي.
 (function(){
-  var src=null;
-  try{ src=new URL(window.location.href).searchParams.get('src'); }catch(e){}
+  var src=null, back=false;
+  try{ var sp=new URL(window.location.href).searchParams; src=sp.get('src'); back=sp.get('back')==='studio'; }catch(e){}
+  // «back=studio» بتشتغل مع الريل الجاي من المكتبة ومع الملف اللي بتختاريه بنفسك من زرار «شيل الموسيقى»
+  window.__back = back;
+  try{ if(back){ var bs=document.getElementById('backStudio'); if(bs) bs.style.display='block'; } }catch(e){}
   if(!src) return;
   var OK='https://meromm699-stack.github.io/maktabat-hamsa/assets/audio/';
   if(src.indexOf(OK)!==0 || !/\.mp3$/i.test(src) || src.indexOf('..')!==-1) return;
-  try{ window.__back = new URL(window.location.href).searchParams.get('back')==='studio'; }catch(e){}
-  try{
-    var u=new URL(window.location.href); u.searchParams.delete('src'); u.searchParams.delete('back');
-    history.replaceState(null,'',u.toString());
-  }catch(e){}
+  // بنسيب ?src في الرابط: لو الصفحة اتعملها تحديث في نص الفصل، الفصل بيبدأ تاني بدل ما الصفحة تفضل فاضية.
   (async function(){
     try{
       var r=await fetch(src);
@@ -1585,6 +1585,8 @@ async function handoffToStudio(base){
       q.onsuccess=function(){
         var tx=q.result.transaction('f','readwrite');
         tx.objectStore('f').put({blob:blob,name:base+' - صوت.'+ext,t:Date.now()},'reel');
+        // نسخة تانية بتفضل محفوظة، عشان الاستوديو يسترجعها لو الصفحة اتحدّثت أو التاب اتقفل
+        tx.objectStore('f').put({blob:blob,name:base+' - صوت.'+ext,t:Date.now()},'last');
         tx.oncomplete=function(){ res(); }; tx.onerror=function(){ rej(tx.error); };
       };
     });
