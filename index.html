@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="46"/>
+<meta name="app-version" content="47"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -1551,8 +1551,9 @@ startBtn.addEventListener('click',function(){ if(selectedFile) handleFile(select
   if(!src) return;
   var OK='https://meromm699-stack.github.io/maktabat-hamsa/assets/audio/';
   if(src.indexOf(OK)!==0 || !/\.mp3$/i.test(src) || src.indexOf('..')!==-1) return;
+  try{ window.__back = new URL(window.location.href).searchParams.get('back')==='studio'; }catch(e){}
   try{
-    var u=new URL(window.location.href); u.searchParams.delete('src');
+    var u=new URL(window.location.href); u.searchParams.delete('src'); u.searchParams.delete('back');
     history.replaceState(null,'',u.toString());
   }catch(e){}
   (async function(){
@@ -1569,6 +1570,27 @@ startBtn.addEventListener('click',function(){ if(selectedFile) handleFile(select
     }
   })();
 })();
+
+// لو الريل جاي من الاستديو: أول ما الفصل يخلص نسلّم الصوت النضيف للاستديو (نفس الموقع، فبنحطه في IndexedDB) ونرجّعه هناك.
+// لو التسليم فشل لأي سبب، بنفضل في الصفحة والتحميل العادي زي ما هو.
+async function handoffToStudio(base){
+  try{
+    var u=mp3VocUrl||wavVocUrl; if(!u) return;
+    var blob=await (await fetch(u)).blob();
+    var ext=mp3VocUrl?'mp3':'wav';
+    await new Promise(function(res,rej){
+      var q=indexedDB.open('hamsa-handoff',1);
+      q.onupgradeneeded=function(){ q.result.createObjectStore('f'); };
+      q.onerror=function(){ rej(q.error); };
+      q.onsuccess=function(){
+        var tx=q.result.transaction('f','readwrite');
+        tx.objectStore('f').put({blob:blob,name:base+' - صوت.'+ext,t:Date.now()},'reel');
+        tx.oncomplete=function(){ res(); }; tx.onerror=function(){ rej(tx.error); };
+      };
+    });
+    setTimeout(function(){ window.location.href='https://meromm699-stack.github.io/hamsa-studio/?got=1'; },700);
+  }catch(e){ console.error(e); }
+}
 
 async function handleFile(file){
   clearError();
@@ -1706,6 +1728,7 @@ async function handleFile(file){
     setProgress(100,'خلصنا!');
     processView.classList.add('hidden'); resultView.classList.remove('hidden');
     window.scrollTo({top:0,behavior:'smooth'});
+    if(window.__back) handoffToStudio(base);
   }catch(err){
     if(my!==runToken) return;
     console.error(err);
