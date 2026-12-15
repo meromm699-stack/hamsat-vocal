@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="51"/>
+<meta name="app-version" content="52"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -1573,6 +1573,34 @@ startBtn.addEventListener('click',function(){ if(selectedFile) handleFile(select
       if(selectedFile) handleFile(selectedFile);
     }catch(e){
       showError('مقدرناش نجيب الريل من المكتبة. جرّب تاني أو اختار الملف بنفسك.');
+    }
+  })();
+})();
+
+// ريل اترفع في استديو همسة (?handoff=1): بنجيب الملف من IndexedDB ونفصله على طول ونرجّعه للاستوديو.
+(function(){
+  var on=false;
+  try{ on=new URLSearchParams(location.search).get('handoff')==='1'; }catch(e){}
+  if(!on) return;
+  (async function(){
+    try{
+      var v=await new Promise(function(res,rej){
+        var q=indexedDB.open('hamsa-handoff',1);
+        q.onupgradeneeded=function(){ q.result.createObjectStore('f'); };
+        q.onerror=function(){ rej(q.error); };
+        q.onsuccess=function(){
+          var g=q.result.transaction('f').objectStore('f').get('pending');
+          g.onsuccess=function(){ res(g.result); };
+          g.onerror=function(){ rej(g.error); };
+        };
+      });
+      if(!v||!v.blob) throw new Error('no file');
+      var f=new File([v.blob], v.name||'reel.mp3', {type:v.blob.type||'audio/mpeg'});
+      pickFile(f);
+      if(selectedFile) handleFile(selectedFile);
+      try{ var d=indexedDB.open('hamsa-handoff',1); d.onsuccess=function(){ var tx=d.result.transaction('f','readwrite'); tx.objectStore('f').delete('pending'); }; }catch(e){}
+    }catch(e){
+      showError('مفيش ملف وصل من الاستوديو. ارفعي الريل هنا أو ارجعي للاستوديو وجرّبي تاني.');
     }
   })();
 })();
