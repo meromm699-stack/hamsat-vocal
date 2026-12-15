@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="45"/>
+<meta name="app-version" content="46"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -1542,6 +1542,33 @@ dropZone.addEventListener('dragover',function(e){e.preventDefault();});
 dropZone.addEventListener('drop',function(e){e.preventDefault(); if(e.dataTransfer.files[0]) pickFile(e.dataTransfer.files[0]);});
 fileInput.addEventListener('change',function(){ if(fileInput.files[0]) pickFile(fileInput.files[0]); });
 startBtn.addEventListener('click',function(){ if(selectedFile) handleFile(selectedFile); });
+
+// ريل جاي من «استديو همسة»: الرابط فيه ?src=<ملف من مكتبة همسة> — بنجيبه ونبدأ الفصل لوحده.
+// بيشتغل بس لو الرابط من مكتبة همسة؛ وأي رابط تاني بيتتجاهل. وبدون ?src الصفحة بتشتغل زي ما هي.
+(function(){
+  var src=null;
+  try{ src=new URL(window.location.href).searchParams.get('src'); }catch(e){}
+  if(!src) return;
+  var OK='https://meromm699-stack.github.io/maktabat-hamsa/assets/audio/';
+  if(src.indexOf(OK)!==0 || !/\.mp3$/i.test(src) || src.indexOf('..')!==-1) return;
+  try{
+    var u=new URL(window.location.href); u.searchParams.delete('src');
+    history.replaceState(null,'',u.toString());
+  }catch(e){}
+  (async function(){
+    try{
+      var r=await fetch(src);
+      if(!r.ok) throw new Error('http '+r.status);
+      var blob=await r.blob();
+      var fname=decodeURIComponent(src.split('/').pop());
+      var f=new File([blob],fname,{type:'audio/mpeg'});
+      pickFile(f);
+      if(selectedFile) handleFile(selectedFile);
+    }catch(e){
+      showError('مقدرناش نجيب الريل من المكتبة. جرّب تاني أو اختار الملف بنفسك.');
+    }
+  })();
+})();
 
 async function handleFile(file){
   clearError();
