@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="50"/>
+<meta name="app-version" content="51"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -1826,7 +1826,7 @@ async function handleFile(file){
   function goFresh(ver){
     if(reloading) return;
     reloading=true;
-    try{ sessionStorage.setItem('mh-upd', ver+':'+Date.now()); }catch(e){}
+    try{ sessionStorage.setItem('mh-upd', ver+':'+Date.now()); sessionStorage.setItem('mh-upd-skip', String(ver)); }catch(e){}
     // لو في عامل خدمة جديد مستنّي، بنفعّله الأول عشان النسخة الجديدة هي اللي تشتغل
     if(waitingWorker){ try{ waitingWorker.postMessage({type:'SKIP_WAITING'}); }catch(e){} }
     var u=window.location.href.split('#')[0];
@@ -1835,7 +1835,9 @@ async function handleFile(file){
     setTimeout(function(){ window.location.replace(u+sep+'_u='+ver); }, 350);
   }
   function onUpdateFound(ver){
-    if(!ver||ver<=CURRENT) ver=CURRENT+1; // من عامل الخدمة: أكيد في نسخة أجدد
+    // بس لو فيه نسخة أحدث فعلًا — مفيش تخمين
+    if(!ver||ver<=CURRENT) return;
+    try{ if(sessionStorage.getItem('mh-upd-skip')===String(ver)) return; }catch(e){}
     if(updateReady&&pendingVersion>=ver) return;
     updateReady=true; pendingVersion=ver;
     if(isBusy()||attempted(ver)){
@@ -1851,6 +1853,12 @@ async function handleFile(file){
     setTimeout(function(){ goFresh(ver); }, 1400);
   }
   if(btn) btn.addEventListener('click', function(){ goFresh(pendingVersion||CURRENT+1); });
+  try{
+    var ux=document.createElement('button'); ux.type='button'; ux.textContent='✕'; ux.setAttribute('aria-label','إغلاق');
+    ux.style.cssText='border:0;background:transparent;color:inherit;font-size:16px;opacity:.8;cursor:pointer;padding:4px 6px;font-family:inherit';
+    ux.onclick=function(){ try{sessionStorage.setItem('mh-upd-skip',String(pendingVersion||CURRENT+1))}catch(e){} if(toast) toast.classList.add('hidden'); };
+    if(toast) toast.appendChild(ux);
+  }catch(e){}
 
   // ----- عامل الخدمة: تسجيل ومتابعة تحديثاته -----
   if('serviceWorker' in navigator){
