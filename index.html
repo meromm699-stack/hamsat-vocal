@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="52"/>
+<meta name="app-version" content="53"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -1600,7 +1600,7 @@ startBtn.addEventListener('click',function(){ if(selectedFile) handleFile(select
       if(selectedFile) handleFile(selectedFile);
       try{ var d=indexedDB.open('hamsa-handoff',1); d.onsuccess=function(){ var tx=d.result.transaction('f','readwrite'); tx.objectStore('f').delete('pending'); }; }catch(e){}
     }catch(e){
-      showError('مفيش ملف وصل من الاستوديو. ارفعي الريل هنا أو ارجعي للاستوديو وجرّبي تاني.');
+      showError('مفيش ملف وصل من الاستوديو. ارفع الريل هنا أو ارجع للاستوديو وجرّب تاني.');
     }
   })();
 })();
@@ -1635,7 +1635,7 @@ async function handleFile(file){
   uploadView.classList.add('hidden'); resultView.classList.add('hidden'); processView.classList.remove('hidden');
   document.getElementById('fileName').textContent=name;
   document.getElementById('fileSize').textContent=fmtSize(file.size);
-  document.getElementById('runMode').textContent = sepMode==='light' ? ('🍃 الوضع الخفيف — مناسب للموبايل' + (window.__deviceKind==='low' ? ' (جهاز ذاكرته قليلة)' : '') + ' — تقدري تغيّري من الزرارين فوق') : 'الوضع العادي — جودة عالية — للّاب والكمبيوتر';
+  document.getElementById('runMode').textContent = sepMode==='light' ? ('🍃 الوضع الخفيف — مناسب للموبايل' + (window.__deviceKind==='low' ? ' (جهاز ذاكرته قليلة)' : '') + ' — تقدر تغيّر من الزرارين فوق') : 'الوضع العادي — جودة عالية — للّاب والكمبيوتر';
   window.scrollTo({top:0,behavior:'smooth'});
   setProgress(1,'بنقرا الملف...');
 
