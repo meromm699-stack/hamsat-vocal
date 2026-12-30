@@ -4,9 +4,11 @@
 //  الكاش القديم، والتطبيق بيفتح حتى لو النت قطع.
 //  رقم الكاش بيزيد مع كل تحديث بننشره (نفس رقم نسخة التطبيق).
 // ============================================================
-var CACHE = 'muzil-hamsa-v56';
+var CACHE = 'muzil-hamsa-v57';
 // كاشات الموديلات الكبيرة بتفضل زي ما هي — مش بتتمسح مع التحديثات أبدًا
-var KEEP = ['htdemucs-model-v1', 'spleeter-2stems-v1'];
+var KEEP = ['htdemucs-model-v1', 'spleeter-2stems-v1', 'muzil-engine-v1'];
+// محرك الفصل ومكتباته من jsDelivr بيتحفظوا بعد أول مرة، فالبداية بعد كده أسرع
+var ENGINE_CACHE = 'muzil-engine-v1';
 var PAGE_KEY = '__mzil_page__';
 var CORE = ['manifest.json', 'icon-192.png', 'icon-512.png', 'icon-180.png', 'icon-maskable-512.png'];
 
@@ -45,7 +47,27 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url;
   try { url = new URL(req.url); } catch (err) { return; }
-  // أي حاجة من بره موقع التطبيق (المكتبات والموديلات) بتعدّي زي ما هي
+  // محرك الفصل ومكتباته (روابط ثابتة برقم نسخة): من الكاش على طول بعد أول
+  // مرة، والشبكة بس لو مش محفوظة — من غير أي تغيير في المحرك نفسه
+  if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.indexOf('/npm/') === 0) {
+    e.respondWith(
+      caches.open(ENGINE_CACHE).then(function (c) {
+        return c.match(req, { ignoreSearch: true }).then(function (hit) {
+          if (hit) return hit;
+          return fetch(req).then(function (r) {
+            if (r && (r.ok || r.type === 'opaque')) {
+              var copy = r.clone();
+              c.put(req, copy).catch(function () {});
+            }
+            return r;
+          });
+        });
+      }).catch(function () { return fetch(req); })
+    );
+    return;
+  }
+
+  // أي حاجة تانية من بره موقع التطبيق (الموديلات وغيرها) بتعدّي زي ما هي
   if (url.origin !== self.location.origin) return;
 
   var isPage = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');

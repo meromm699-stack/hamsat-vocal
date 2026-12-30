@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="56"/>
+<meta name="app-version" content="57"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -15,6 +15,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <title>مزيل همسة</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://huggingface.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -306,50 +308,6 @@ function normalizePair(l, r){
   var peak=0, i;
   for(i=0;i<l.length;i++){ var a=Math.abs(l[i]); if(a>peak)peak=a; var b=Math.abs(r[i]); if(b>peak)peak=b; }
   if(peak>0.99){ var s=0.99/peak; for(i=0;i<l.length;i++){ l[i]*=s; r[i]*=s; } }
-}
-
-// رفع الصوت في الوضع الخفيف: بعد ما الموسيقى تتشال الصوت بيبان واطي، فبنرفعه
-// لمستوى واضح ثابت (حوالي ‎-18 ديسيبل متوسط للكلام)، بحد أقصى ٤ أضعاف بس،
-// ومحدّد ناعم بيوطّي الأجزاء العالية لوحدها شوية عشان مفيش أي تشويش أو تقطيع.
-// لو الصوت أصلًا عالي كفاية مش بيتغيّر.
-function boostVoice(l, r){
-  var n=l.length, B=441, i, b, k;
-  var nb=Math.ceil(n/B);
-  if(nb<10) return;
-  var eB=new Float32Array(nb), pkB=new Float32Array(nb);
-  for(b=0; b<nb; b++){
-    var s=0, p=0, st=b*B, en=Math.min(n, st+B);
-    for(i=st; i<en; i++){
-      var m=(l[i]+r[i])*0.5; s+=m*m;
-      var x=l[i]<0?-l[i]:l[i]; if(x>p) p=x;
-      x=r[i]<0?-r[i]:r[i]; if(x>p) p=x;
-    }
-    eB[b]=s/(en-st); pkB[b]=p;
-  }
-  var thr=Math.pow(10, -45/10), sum=0, cnt=0;
-  for(b=0; b<nb; b++){ if(eB[b]>thr){ sum+=eB[b]; cnt++; } }
-  if(cnt<10) return;
-  var act=Math.sqrt(sum/cnt);
-  var G=Math.pow(10, -18/20)/act;
-  if(G<=1.05) return;
-  if(G>4) G=4;
-  var CEIL=0.9, gb=new Float32Array(nb), g2=new Float32Array(nb);
-  for(b=0; b<nb; b++) gb[b]=(pkB[b]*G>CEIL) ? CEIL/(pkB[b]*G) : 1;
-  for(b=0; b<nb; b++){
-    var mn=1;
-    for(k=-3; k<=3; k++){ var j=b+k; if(j>=0 && j<nb && gb[j]<mn) mn=gb[j]; }
-    g2[b]=mn;
-  }
-  for(b=1; b<nb; b++){ if(g2[b]>g2[b-1]+0.02) g2[b]=g2[b-1]+0.02; }
-  for(i=0; i<n; i++){
-    var pos=i/B-0.5, b0=Math.floor(pos), t=pos-b0;
-    if(b0<0){ b0=0; t=0; }
-    if(b0>nb-1){ b0=nb-1; t=0; }
-    var b1=b0+1<nb ? b0+1 : b0;
-    var g=G*(g2[b0]*(1-t)+g2[b1]*t);
-    l[i]*=g; r[i]*=g;
-  }
-  normalizePair(l, r);
 }
 
 // ---------- نسخة أصغر للتحميل (MP3) ----------
@@ -1200,9 +1158,7 @@ function sepWorkerMain(){
     if(invert){ for(i=0; i<n; i++){ re[i]/=n; im[i]/=n; } }
   }
 
-  // c0/c1: نطاق المقاطع اللي الخيط ده هيفصلها (لما الفصل بيتقسم على خيطين مع بعض)،
-  // وraw: نرجّع المجموع والأوزان من غير قسمة عشان الصفحة تجمع الجزئين بالظبط زي الفصل الواحد
-  async function lightSeparateW(left, right, c0, c1, raw){
+  async function lightSeparateW(left, right){
     var s=await ensureSp();
     var vocSess=s.voc, accSess=s.acc;
     var N=4096, HOP=1024, BINS=2049, MB=1024, CH=512;
@@ -1219,9 +1175,8 @@ function sepWorkerMain(){
     var mag=new Float32Array(2*CH*MB);
     var specRe=[new Float32Array(CH*BINS), new Float32Array(CH*BINS)];
     var specIm=[new Float32Array(CH*BINS), new Float32Array(CH*BINS)];
-    var cStart=c0||0, cEnd=(c1==null) ? totalChunks : Math.min(c1, totalChunks);
     post({type:'sep-progress', progress:0});
-    for(var chunk=cStart; chunk<cEnd; chunk++){
+    for(var chunk=0; chunk<totalChunks; chunk++){
       var f0=chunk*CH;
       var fcount=Math.min(CH, frames-f0);
       mag.fill(0);
@@ -1272,9 +1227,8 @@ function sepWorkerMain(){
           }
         }
       }
-      post({type:'sep-progress', progress:Math.min(1, (chunk+1-cStart)/Math.max(1, cEnd-cStart))});
+      post({type:'sep-progress', progress:Math.min(1, (chunk+1)/totalChunks)});
     }
-    if(raw) return { left: outL, right: outR, den: den };
     for(c=0; c<2; c++){
       var o=outs[c];
       // نفس حماية الطرفين: من غير قسمة على مجموع نافذة شبه صفر عند أول
@@ -1378,18 +1332,6 @@ function sepWorkerMain(){
 
   self.onmessage=async function(e){
     var d=e.data||{};
-    if(d.type==='light-part'){
-      // جزء من الوضع الخفيف (نص المقاطع) — الخيط التاني بيفصل النص التاني في نفس الوقت
-      spLoadedBase=0;
-      spProgressTotal=SP_TOTAL;
-      try{
-        var part=await lightSeparateW(d.left, d.right, d.c0, d.c1, true);
-        post({type:'done', left:part.left, right:part.right, den:part.den}, [part.left.buffer, part.right.buffer, part.den.buffer]);
-      }catch(perr){
-        post({type:'error', message:String((perr&&perr.message)||perr||'worker error')});
-      }
-      return;
-    }
     if(d.type!=='separate') return;
     spLoadedBase=0;
     spProgressTotal=SP_TOTAL;
@@ -1452,102 +1394,7 @@ function separateInWorker(left, right, mode){
     }
   });
 }
-// ---------- الوضع الخفيف على خيطين في نفس الوقت ----------
-// الفصل الخفيف بيتقسم لمقاطع مستقلة عن بعض، فبنقسم المقاطع نصين: كل نص
-// في خيط خلفي لوحده، والاتنين شغالين مع بعض على نواتين من الجهاز بدل
-// نواة واحدة. النتيجة بعد الجمع هي هي بالظبط زي الفصل على خيط واحد،
-// بس في وقت أقل بكتير. بيشتغل بس لو ملفات الوضع الخفيف متحمّلة قبل كده
-// (عشان ما تتحمّلش مرتين)، وعلى أجهزة ذاكرتها ٤ جيجا أو أكتر وفيها ٤ أنوية
-// أو أكتر، ومش على آيفون/آيباد. ولو حصلت أي مشكلة بنرجع للطريقة القديمة.
-var parWorkers=[];
-function lightChunkCount(len){
-  var N=4096, HOP=1024, CH=512;
-  var frames=len>=N ? 1+Math.floor((len-N)/HOP) : 1;
-  return Math.ceil(frames/CH);
-}
-async function canParallelLight(len){
-  try{
-    if(lightChunkCount(len)<2) return false;
-    var ua=navigator.userAgent||'';
-    if(/iPhone|iPad|iPod/i.test(ua)) return false;
-    if(/Macintosh/i.test(ua) && (navigator.maxTouchPoints||0)>1) return false;
-    var mem=+navigator.deviceMemory||0, cores=+navigator.hardwareConcurrency||0;
-    if(!(mem>=4 && cores>=4)) return false;
-    if(!('caches' in window) || typeof Worker==='undefined') return false;
-    // لو الطريقة دي ما كملتش على الجهاز ده مرتين (الصفحة وقفت أو حصلت مشكلة)، بنرجع للطريقة القديمة على طول
-    try{ if((+localStorage.getItem('mh-par-fail')||0)>=2) return false; }catch(e){}
-    var c=await caches.open(SPLEETER_CACHE);
-    var a=await c.match(SPLEETER_VOC_URL);
-    var b=await c.match(SPLEETER_ACC_URL);
-    return !!(a && b);
-  }catch(e){ return false; }
-}
-function stopParallel(){
-  var list=parWorkers; parWorkers=[];
-  list.forEach(function(p){
-    try{ p.w.terminate(); }catch(e){}
-    if(p.reject){ var r=p.reject; p.reject=null; r(new Error('cancelled')); }
-  });
-}
-function separateLightParallel(left, right){
-  var total=lightChunkCount(left.length);
-  var mid=Math.ceil(total/2);
-  var ranges=[[0, mid], [mid, total]];
-  var prog=[0, 0];
-  var lastMsg=[Date.now(), Date.now()];
-  var dog=null;
-  var url=URL.createObjectURL(new Blob(['('+sepWorkerMain.toString()+')();'], { type:'text/javascript' }));
-  var jobs=ranges.map(function(rg, idx){
-    return new Promise(function(resolve, reject){
-      var w=new Worker(url, { type:'module' });
-      var entry={ w: w, reject: reject };
-      parWorkers.push(entry);
-      w.onmessage=function(e){
-        var d=e.data||{};
-        lastMsg[idx]=Date.now();
-        if(d.type==='sep-progress'){
-          prog[idx]=d.progress||0;
-          if(window.__onSeparateProgress) window.__onSeparateProgress({ progress: (prog[0]+prog[1])/2 });
-        } else if(d.type==='done'){
-          entry.reject=null; resolve(d);
-        } else if(d.type==='error'){
-          entry.reject=null; reject(new Error(d.message||'worker error'));
-        }
-      };
-      w.onerror=function(){ if(entry.reject){ entry.reject=null; reject(new Error('worker failed')); } };
-      // من غير نقل ملكية، عشان لو حصلت مشكلة نفصل بالطريقة القديمة بنفس الصوت
-      w.postMessage({ type:'light-part', left: left, right: right, c0: rg[0], c1: rg[1] });
-    });
-  });
-  // حارس: لو خيط سكت دقيقة كاملة من غير ما يبعت حاجة، بنوقف ونرجع للطريقة القديمة
-  dog=setInterval(function(){
-    var now=Date.now();
-    if(now-lastMsg[0]>60000 || now-lastMsg[1]>60000) stopParallel();
-  }, 5000);
-  return Promise.all(jobs).then(function(parts){
-    clearInterval(dog);
-    try{ URL.revokeObjectURL(url); }catch(e){}
-    stopParallel();
-    var a=parts[0], b=parts[1];
-    var n=a.left.length;
-    if(!b.left || b.left.length!==n || !a.den || !b.den) throw new Error('parallel size mismatch');
-    var outL=a.left, outR=a.right, denA=a.den, bl=b.left, br=b.right, denB=b.den;
-    for(var i=0; i<n; i++){
-      var dd=denA[i]+denB[i];
-      if(dd>1e-3){ outL[i]=(outL[i]+bl[i])/dd; outR[i]=(outR[i]+br[i])/dd; }
-      else { outL[i]=0; outR[i]=0; }
-    }
-    return { left: outL, right: outR };
-  }, function(err){
-    clearInterval(dog);
-    try{ URL.revokeObjectURL(url); }catch(e){}
-    stopParallel();
-    throw err;
-  });
-}
-
 function stopWorker(){
-  stopParallel();
   if(workerRun){ var r=workerRun; workerRun=null; r.reject(new Error('cancelled')); }
   if(sepWorker){ try{ sepWorker.terminate(); }catch(e){} sepWorker=null; }
 }
@@ -1710,7 +1557,7 @@ startBtn.addEventListener('click',function(){ if(selectedFile) handleFile(select
 (function(){
   var src=null, back=false;
   try{ var sp=new URL(window.location.href).searchParams; src=sp.get('src'); back=sp.get('back')==='studio'; }catch(e){}
-  // «back=studio» بتشتغل مع الريل الجاي من المكتبة ومع الملف اللي بتختاريه بنفسك من زرار «شيل الموسيقى»
+  // «back=studio» بتشتغل مع الريل الجاي من المكتبة ومع الملف اللي بتختاره بنفسك من زرار «شيل الموسيقى»
   window.__back = back;
   try{ if(back){ var bs=document.getElementById('backStudio'); if(bs) bs.style.display='block'; } }catch(e){}
   if(!src) return;
@@ -1841,23 +1688,7 @@ async function handleFile(file){
     setProgress(6,'بنجهّز كل حاجة للفصل...');
     var vocL=null, vocR=null;
     try{
-      var wres=null;
-      // الوضع الخفيف على خيطين مع بعض لو الجهاز يقدر — ولو حصلت أي مشكلة بنكمّل بالطريقة القديمة
-      if(sepMode==='light' && await canParallelLight(rs.left.length)){
-        if(my!==runToken) return;
-        try{ localStorage.setItem('mh-par-fail', String((+localStorage.getItem('mh-par-fail')||0)+1)); }catch(e){}
-        try{
-          wres=await separateLightParallel(rs.left, rs.right);
-          try{ localStorage.setItem('mh-par-fail','0'); }catch(e){}
-        }
-        catch(pe){
-          if(my!==runToken) return;
-          console.error(pe); wres=null;
-          try{ localStorage.setItem('mh-par-fail','2'); }catch(e){}
-        }
-      }
-      if(my!==runToken) return;
-      if(!wres) wres=await separateInWorker(rs.left, rs.right, sepMode);
+      var wres=await separateInWorker(rs.left, rs.right, sepMode);
       if(my!==runToken) return;
       vocL=wres.left; vocR=wres.right;
     }catch(we){
@@ -1902,7 +1733,6 @@ async function handleFile(file){
     setProgress(94,'بنجهّز الصوت...');
     await new Promise(function(r){setTimeout(r,10)});
     normalizePair(vocL, vocR);
-    if(sepMode==='light') boostVoice(vocL, vocR);
 
     // ٦) تجهيز ملفات الصوت: WAV للاستماع فورًا، وMP3 هو التحميل الافتراضي
     setProgress(96,'بنجهّز ملف التحميل...');
