@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="55"/>
+<meta name="app-version" content="56"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -270,7 +270,7 @@ footer{text-align:center;color:var(--sage-dark);font-size:21px;font-weight:700;m
 
 <div id="updateToast" class="update-toast hidden" role="status">
   <span class="update-text">✨ وصل تحديث جديد لمزيل همسة</span>
-  <button type="button" id="updateBtn" class="update-btn">حدّثي دلوقتي</button>
+  <button type="button" id="updateBtn" class="update-btn">حدّث دلوقتي</button>
 </div>
 
 <script>
@@ -1812,7 +1812,7 @@ async function handleFile(file){
     if(my!==runToken) return;
     if(audioBuf.duration>600){
       resetAll();
-      document.getElementById('errorBox').innerHTML='<div class="error">الملف طويل أوي (أكتر من ١٠ دقايق). الفصل على الموبايل محتاج ملفات أقصر — جرّب تقصّر الجزء اللي عايزاه.</div>';
+      document.getElementById('errorBox').innerHTML='<div class="error">الملف طويل أوي (أكتر من ١٠ دقايق). الفصل على الموبايل محتاج ملفات أقصر — جرّب تقصّر الجزء اللي عايزه.</div>';
       return;
     }
 
@@ -2113,7 +2113,7 @@ async function handleFile(file){
 </script>
 <!-- install-banner -->
 <div id="mzInstall" dir="rtl" style="display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:99999;max-width:92vw;align-items:center;gap:6px;background:#6b1c2e;color:#fff6ea;border-radius:999px;padding:6px 8px 6px 16px;box-shadow:0 6px 22px rgba(0,0,0,.28);font-family:inherit;font-size:15px;line-height:1.4">
-<button id="mzInstallBtn" type="button" style="all:unset;white-space:nowrap;cursor:pointer;padding:8px 6px;font-weight:700;color:inherit;-webkit-tap-highlight-color:transparent">📲 ثبّتي التطبيق</button>
+<button id="mzInstallBtn" type="button" style="all:unset;white-space:nowrap;cursor:pointer;padding:8px 6px;font-weight:700;color:inherit;-webkit-tap-highlight-color:transparent">📲 ثبّت التطبيق</button>
 <button id="mzInstallX" type="button" aria-label="إغلاق" style="all:unset;cursor:pointer;padding:6px 10px;font-size:18px;opacity:.75;color:inherit;-webkit-tap-highlight-color:transparent">✕</button>
 </div>
 <script>(function(){
