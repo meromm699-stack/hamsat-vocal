@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light"/>
 <link rel="manifest" href="manifest.json"/>
 <meta name="theme-color" content="#f4e7d2"/>
-<meta name="app-version" content="59"/>
+<meta name="app-version" content="60"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -15,6 +15,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <title>مزيل همسة</title>
+<meta name="description" content="مزيل همسة بيفصل الصوت عن الموسيقى ويسيب الصوت بس، مجاني للجميع وبيشتغل من الموبايل."/>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://huggingface.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -260,6 +261,8 @@ footer{text-align:center;color:var(--sage-dark);font-size:21px;font-weight:700;m
     <a href="https://www.instagram.com/hamsat.tamanina.ai" target="_blank" rel="noopener">📸 <span class="handle">@hamsat.tamanina.ai</span></a>
     <div style="margin-top:10px">
       <a href="https://meromm699-stack.github.io/allam-karma/" target="_blank" rel="noopener">🎮 عالم كارما — مع كارما نتعلم</a>
+    </div>
+    <div style="margin-top:14px">
     </div>
   </section>
 
@@ -1158,7 +1161,9 @@ function sepWorkerMain(){
     if(invert){ for(i=0; i<n; i++){ re[i]/=n; im[i]/=n; } }
   }
 
-  async function lightSeparateW(left, right){
+  // c0/c1: نطاق المقاطع اللي الخيط ده هيفصلها (لما الفصل بيتقسم على خيطين مع بعض)،
+  // وraw: نرجّع المجموع والأوزان من غير قسمة عشان الصفحة تجمع الجزئين بالظبط زي الفصل الواحد
+  async function lightSeparateW(left, right, c0, c1, raw){
     var s=await ensureSp();
     var vocSess=s.voc, accSess=s.acc;
     var N=4096, HOP=1024, BINS=2049, MB=1024, CH=512;
@@ -1175,8 +1180,9 @@ function sepWorkerMain(){
     var mag=new Float32Array(2*CH*MB);
     var specRe=[new Float32Array(CH*BINS), new Float32Array(CH*BINS)];
     var specIm=[new Float32Array(CH*BINS), new Float32Array(CH*BINS)];
+    var cStart=c0||0, cEnd=(c1==null) ? totalChunks : Math.min(c1, totalChunks);
     post({type:'sep-progress', progress:0});
-    for(var chunk=0; chunk<totalChunks; chunk++){
+    for(var chunk=cStart; chunk<cEnd; chunk++){
       var f0=chunk*CH;
       var fcount=Math.min(CH, frames-f0);
       mag.fill(0);
@@ -1227,8 +1233,9 @@ function sepWorkerMain(){
           }
         }
       }
-      post({type:'sep-progress', progress:Math.min(1, (chunk+1)/totalChunks)});
+      post({type:'sep-progress', progress:Math.min(1, (chunk+1-cStart)/Math.max(1, cEnd-cStart))});
     }
+    if(raw) return { left: outL, right: outR, den: den };
     for(c=0; c<2; c++){
       var o=outs[c];
       // نفس حماية الطرفين: من غير قسمة على مجموع نافذة شبه صفر عند أول
@@ -1332,14 +1339,26 @@ function sepWorkerMain(){
 
   self.onmessage=async function(e){
     var d=e.data||{};
+    if(d.type==='light-part'){
+      // جزء من الوضع الخفيف (نص المقاطع) — الخيط التاني بيفصل النص التاني في نفس الوقت
+      spLoadedBase=0;
+      spProgressTotal=SP_TOTAL;
+      try{
+        var part=await lightSeparateW(d.left, d.right, d.c0, d.c1, true);
+        post({type:'done', left:part.left, right:part.right, den:part.den}, [part.left.buffer, part.right.buffer, part.den.buffer]);
+      }catch(perr){
+        post({type:'error', message:String((perr&&perr.message)||perr||'worker error')});
+      }
+      return;
+    }
     if(d.type!=='separate') return;
     spLoadedBase=0;
     spProgressTotal=SP_TOTAL;
     try{
       var out;
       if(d.mode==='light'){
-        try{ out=await lightSeparateW(d.left, d.right); }
-        catch(le){ out=await normalSeparate(d.left, d.right); }
+        // الوضع الخفيف لو وقع بيبلّغ الصفحة على طول — مفيش رجوع صامت للفصل العادي التقيل
+        out=await lightSeparateW(d.left, d.right);
       } else {
         out=await normalSeparate(d.left, d.right);
       }
@@ -1394,7 +1413,102 @@ function separateInWorker(left, right, mode){
     }
   });
 }
+// ---------- الوضع الخفيف على خيطين في نفس الوقت ----------
+// الفصل الخفيف بيتقسم لمقاطع مستقلة عن بعض، فبنقسم المقاطع نصين: كل نص
+// في خيط خلفي لوحده، والاتنين شغالين مع بعض على نواتين من الجهاز بدل
+// نواة واحدة. النتيجة بعد الجمع هي هي بالظبط زي الفصل على خيط واحد،
+// بس في وقت أقل بكتير. بيشتغل بس لو ملفات الوضع الخفيف متحمّلة قبل كده
+// (عشان ما تتحمّلش مرتين)، وعلى أجهزة ذاكرتها ٤ جيجا أو أكتر وفيها ٤ أنوية
+// أو أكتر، ومش على آيفون/آيباد. ولو حصلت أي مشكلة بنرجع للطريقة القديمة.
+var parWorkers=[];
+function lightChunkCount(len){
+  var N=4096, HOP=1024, CH=512;
+  var frames=len>=N ? 1+Math.floor((len-N)/HOP) : 1;
+  return Math.ceil(frames/CH);
+}
+async function canParallelLight(len){
+  try{
+    if(lightChunkCount(len)<2) return false;
+    var ua=navigator.userAgent||'';
+    if(/iPhone|iPad|iPod/i.test(ua)) return false;
+    if(/Macintosh/i.test(ua) && (navigator.maxTouchPoints||0)>1) return false;
+    var mem=+navigator.deviceMemory||0, cores=+navigator.hardwareConcurrency||0;
+    if(!(mem>=4 && cores>=4)) return false;
+    if(!('caches' in window) || typeof Worker==='undefined') return false;
+    // لو الطريقة دي ما كملتش على الجهاز ده مرتين (الصفحة وقفت أو حصلت مشكلة)، بنرجع للطريقة القديمة على طول
+    try{ if((+localStorage.getItem('mh-par-fail')||0)>=2) return false; }catch(e){}
+    var c=await caches.open(SPLEETER_CACHE);
+    var a=await c.match(SPLEETER_VOC_URL);
+    var b=await c.match(SPLEETER_ACC_URL);
+    return !!(a && b);
+  }catch(e){ return false; }
+}
+function stopParallel(){
+  var list=parWorkers; parWorkers=[];
+  list.forEach(function(p){
+    try{ p.w.terminate(); }catch(e){}
+    if(p.reject){ var r=p.reject; p.reject=null; r(new Error('cancelled')); }
+  });
+}
+function separateLightParallel(left, right){
+  var total=lightChunkCount(left.length);
+  var mid=Math.ceil(total/2);
+  var ranges=[[0, mid], [mid, total]];
+  var prog=[0, 0];
+  var lastMsg=[Date.now(), Date.now()];
+  var dog=null;
+  var url=URL.createObjectURL(new Blob(['('+sepWorkerMain.toString()+')();'], { type:'text/javascript' }));
+  var jobs=ranges.map(function(rg, idx){
+    return new Promise(function(resolve, reject){
+      var w=new Worker(url, { type:'module' });
+      var entry={ w: w, reject: reject };
+      parWorkers.push(entry);
+      w.onmessage=function(e){
+        var d=e.data||{};
+        lastMsg[idx]=Date.now();
+        if(d.type==='sep-progress'){
+          prog[idx]=d.progress||0;
+          if(window.__onSeparateProgress) window.__onSeparateProgress({ progress: (prog[0]+prog[1])/2 });
+        } else if(d.type==='done'){
+          entry.reject=null; resolve(d);
+        } else if(d.type==='error'){
+          entry.reject=null; reject(new Error(d.message||'worker error'));
+        }
+      };
+      w.onerror=function(){ if(entry.reject){ entry.reject=null; reject(new Error('worker failed')); } };
+      // من غير نقل ملكية، عشان لو حصلت مشكلة نفصل بالطريقة القديمة بنفس الصوت
+      w.postMessage({ type:'light-part', left: left, right: right, c0: rg[0], c1: rg[1] });
+    });
+  });
+  // حارس: لو خيط سكت دقيقة كاملة من غير ما يبعت حاجة، بنوقف ونرجع للطريقة القديمة
+  dog=setInterval(function(){
+    var now=Date.now();
+    if(now-lastMsg[0]>60000 || now-lastMsg[1]>60000) stopParallel();
+  }, 5000);
+  return Promise.all(jobs).then(function(parts){
+    clearInterval(dog);
+    try{ URL.revokeObjectURL(url); }catch(e){}
+    stopParallel();
+    var a=parts[0], b=parts[1];
+    var n=a.left.length;
+    if(!b.left || b.left.length!==n || !a.den || !b.den) throw new Error('parallel size mismatch');
+    var outL=a.left, outR=a.right, denA=a.den, bl=b.left, br=b.right, denB=b.den;
+    for(var i=0; i<n; i++){
+      var dd=denA[i]+denB[i];
+      if(dd>1e-3){ outL[i]=(outL[i]+bl[i])/dd; outR[i]=(outR[i]+br[i])/dd; }
+      else { outL[i]=0; outR[i]=0; }
+    }
+    return { left: outL, right: outR };
+  }, function(err){
+    clearInterval(dog);
+    try{ URL.revokeObjectURL(url); }catch(e){}
+    stopParallel();
+    throw err;
+  });
+}
+
 function stopWorker(){
+  stopParallel();
   if(workerRun){ var r=workerRun; workerRun=null; r.reject(new Error('cancelled')); }
   if(sepWorker){ try{ sepWorker.terminate(); }catch(e){} sepWorker=null; }
 }
@@ -1449,8 +1563,27 @@ function showError(msg){
 function clearError(){
   document.getElementById('errorBox').innerHTML='';
 }
+var wakeLockSentinel=null;
+function requestWakeLock(){
+  try{
+    if(navigator.wakeLock && navigator.wakeLock.request){
+      navigator.wakeLock.request('screen').then(function(s){
+        wakeLockSentinel=s;
+        try{ s.addEventListener('release', function(){ if(wakeLockSentinel===s) wakeLockSentinel=null; }); }catch(e){}
+      }).catch(function(){});
+    }
+  }catch(e){}
+}
+function releaseWakeLock(){
+  try{ if(wakeLockSentinel){ var s=wakeLockSentinel; wakeLockSentinel=null; s.release().catch(function(){}); } }catch(e){}
+}
+document.addEventListener('visibilitychange', function(){
+  // لو الشاشة رجعت ظاهرة والفصل لسه شغال، بنطلب بقاء الشاشة صاحية من تاني
+  if(document.visibilityState==='visible' && !processView.classList.contains('hidden') && !wakeLockSentinel) requestWakeLock();
+});
 function resetAll(){
   runToken++;
+  releaseWakeLock();
   stopWorker();
   window.__onModelProgress=null; window.__onSeparateProgress=null;
   objectUrls.forEach(function(u){try{URL.revokeObjectURL(u)}catch(e){}}); objectUrls=[];
@@ -1639,6 +1772,7 @@ async function handleFile(file){
   document.getElementById('fileSize').textContent=fmtSize(file.size);
   document.getElementById('runMode').textContent = sepMode==='light' ? ('🍃 الوضع الخفيف — مناسب للموبايل' + (window.__deviceKind==='low' ? ' (جهاز ذاكرته قليلة)' : '')) : 'الوضع العادي — جودة عالية — للّاب والكمبيوتر';
   window.scrollTo({top:0,behavior:'smooth'});
+  requestWakeLock();
   setProgress(1,'بنقرا الملف...');
 
   try{
@@ -1688,7 +1822,23 @@ async function handleFile(file){
     setProgress(6,'بنجهّز كل حاجة للفصل...');
     var vocL=null, vocR=null;
     try{
-      var wres=await separateInWorker(rs.left, rs.right, sepMode);
+      var wres=null;
+      // الوضع الخفيف على خيطين مع بعض لو الجهاز يقدر — ولو حصلت أي مشكلة بنكمّل بالخفيف على خيط واحد
+      if(sepMode==='light' && await canParallelLight(rs.left.length)){
+        if(my!==runToken) return;
+        try{ localStorage.setItem('mh-par-fail', String((+localStorage.getItem('mh-par-fail')||0)+1)); }catch(e){}
+        try{
+          wres=await separateLightParallel(rs.left, rs.right);
+          try{ localStorage.setItem('mh-par-fail','0'); }catch(e){}
+        }
+        catch(pe){
+          if(my!==runToken) return;
+          console.error(pe); wres=null;
+          try{ localStorage.setItem('mh-par-fail','2'); }catch(e){}
+        }
+      }
+      if(my!==runToken) return;
+      if(!wres) wres=await separateInWorker(rs.left, rs.right, sepMode);
       if(my!==runToken) return;
       vocL=wres.left; vocR=wres.right;
     }catch(we){
@@ -1714,8 +1864,16 @@ async function handleFile(file){
         vocL=null; vocR=null;
       }
     }
+    if(!vocL && sepMode==='light'){
+      // الوضع الخفيف وقع في الخلفية وعلى الصفحة — بنقول للمستخدم بصراحة
+      // بدل ما نشغّل الفصل العادي التقيل من وراه
+      window.__onModelProgress=null; window.__onSeparateProgress=null;
+      resetAll();
+      document.getElementById('errorBox').innerHTML='<div class="error">الوضع الخفيف مقدرش يكمل الفصل. جرّب تاني، أو اختار الوضع العادي من فوق.</div>';
+      return;
+    }
     if(!vocL){
-      // الاحتياطي الأخير: الفصل العادي الكامل على الصفحة نفسها
+      // الاحتياطي الأخير للوضع العادي: الفصل العادي الكامل على الصفحة نفسها
       var ready=await ensureProcessor();
       window.__onModelProgress=null;
       if(my!==runToken) return;
@@ -1763,6 +1921,7 @@ async function handleFile(file){
     applyDownload();
     document.getElementById('resultFileName').textContent=base+(name.indexOf('.')>-1 ? '.'+name.split('.').pop() : '');
     document.getElementById('resultMode').textContent = sepMode==='light' ? 'اتعمل بالوضع الخفيف 🍃 — سريع وخفيف — للموبايل' : 'اتعمل بالوضع العادي — جودة عالية — للّاب والكمبيوتر';
+    releaseWakeLock();
     setProgress(100,'خلصنا!');
     processView.classList.add('hidden'); resultView.classList.remove('hidden');
     window.scrollTo({top:0,behavior:'smooth'});
